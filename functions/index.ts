@@ -1,16 +1,23 @@
 // functions/index.ts
 // Deploy with: firebase deploy --only functions
 
+// Booking dates and "today" are Malaysian dates
+process.env.TZ = "Asia/Kuala_Lumpur";
+
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { notifyVendor } from "./push";
+import * as msg from "./messages";
 
 initializeApp();
 
 const db = getFirestore();
 
 // Customer lookups (my bookings, review links); orders can't be listed from the browser
+// Scheduled reminders: unconfirmed bookings, what needs doing each morning, and tomorrow's pickups/returns
+export { nudgeUnconfirmedBookings, morningVendorReminder, dayBeforeVendorReminder } from "./reminders";
+
 export { lookupBookingsByPhone, lookupOrderByReviewToken } from "./lookups";
 export { adminPrivacyCleanup } from "./privacyCleanup";
 import { linkAgreementToOrder } from "./agreementLink";
@@ -26,7 +33,7 @@ export const onNewOrder = onDocumentCreated(
 
     if (data.type !== "whatsapp_lead") return;
 
-    const { vendorId, vendorName, totalAmount, items, cartItems, visitorId } = data;
+    const { vendorId, visitorId } = data;
     if (!vendorId) return;
 
     // ── Credit deduction (Admin SDK bypasses Firestore security rules) ──────
@@ -54,20 +61,8 @@ export const onNewOrder = onDocumentCreated(
     }
     // ────────────────────────────────────────────────────────────────────────
 
-    // The shop cart sends cartItems; older leads used items
-    const lineItems = Array.isArray(items) ? items : Array.isArray(cartItems) ? cartItems : null;
-    const itemSummary = lineItems
-      ? lineItems.map((i: { name: string; qty: number }) => `${i.name} x${i.qty}`).join(", ")
-      : "Gear rental";
-
-    const sent = await notifyVendor(vendorId, {
-      type: "new_order",
-      title: "🛒 Pesanan Baru!",
-      body: `${itemSummary} — RM ${totalAmount}`,
-      url: "/store?tab=orders",
-      refId: event.params.docId,
-    });
-    console.log(sent ? `Notification sent to vendor ${vendorName || vendorId}` : `No FCM token for vendor ${vendorId}`);
+    // The vendor alert is sent from onOrderCreated, after the stock check,
+    // so one booking gives one alert (new booking, or stock clash).
   }
 );
 
@@ -123,11 +118,18 @@ export const onAgreementSigned = onDocumentCreated(
       console.error("Tally update error:", e);
     }
 
-    // Send push notification
+    // Send push notification (celebrate milestones on the vendor's booking count)
+    let totalOrders: number | undefined;
+    let bookingDates: { start?: string; end?: string } | undefined;
+    try {
+      totalOrders = (await db.doc(`vendors/${vendorId}`).get()).data()?.total_orders;
+      if (orderId) bookingDates = (await db.doc(`orders/${orderId}`).get()).data()?.bookingDates;
+    } catch (e) {
+      console.error("Agreement alert lookup error:", e);
+    }
     await notifyVendor(vendorId, {
       type: "agreement_signed",
-      title: "✅ Perjanjian Ditandatangani!",
-      body: `${customerName || "Pelanggan"} telah menandatangani perjanjian sewa`,
+      ...msg.agreementSigned(customerName, bookingDates, link.linked ? totalOrders : undefined),
       url: "/store?tab=orders",
       refId: orderId || event.params.docId,
     });
@@ -210,8 +212,7 @@ export const onReviewCreated = onDocumentCreated(
     try {
       await notifyVendor(vendorId, {
         type: "new_review",
-        title: `⭐ Review Baru! ${rating}/5`,
-        body: `${data.customerName || "Pelanggan"} telah memberi ulasan`,
+        ...msg.newReview(data.customerName, rating),
         url: "/store?tab=reviews",
         refId: event.params.docId,
       });
@@ -229,10 +230,24 @@ export const onOrderCreated = onDocumentCreated(
     if (!data) return;
 
     const { vendorId, items, bookingDates } = data;
-    if (!vendorId || !items || !bookingDates?.start || !bookingDates?.end) return;
+    if (!vendorId) return;
+
+    // One alert per booking: "new booking", or "stock clash" when stock is short
+    const alertNewBooking = () => notifyVendor(vendorId, {
+      type: "new_order",
+      ...msg.newBooking(data),
+      url: "/store?tab=orders",
+      refId: event.params.orderId,
+    }).catch((e) => console.error("New booking notification error:", e));
+
+    if (!items || !bookingDates?.start || !bookingDates?.end) {
+      await alertNewBooking();
+      return;
+    }
 
     // Skip if already marked (e.g. re-trigger)
     if (data.stockValidated) return;
+    let clash = false;
 
     try {
       const conflicts: string[] = [];
@@ -288,13 +303,13 @@ export const onOrderCreated = onDocumentCreated(
         updateData.stockConflict = true;
         updateData.stockConflictDetails = conflicts;
         updateData.status = "conflict";
+        clash = true;
 
         // Notify vendor about conflict
         try {
           await notifyVendor(vendorId, {
             type: "stock_conflict",
-            title: "⚠️ Konflik Stok!",
-            body: `${conflicts.length} item melebihi stok: ${conflicts[0]}`,
+            ...msg.stockClash(conflicts, bookingDates),
             url: "/store?tab=orders",
             refId: event.params.orderId,
           });
@@ -311,5 +326,7 @@ export const onOrderCreated = onDocumentCreated(
     } catch (e) {
       console.error("Stock validation error:", e);
     }
+
+    if (!clash) await alertNewBooking();
   }
 );

@@ -1,6 +1,8 @@
 {
   "name": "functions",
   "scripts": {
+    "sync-shared": "node -e \"require('fs').copyFileSync('../src/lib/orderFlow.ts','shared/orderFlow.ts')\"",
+    "prebuild": "npm run sync-shared",
     "build": "tsc",
     "deploy": "firebase deploy --only functions"
   },

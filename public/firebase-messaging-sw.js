@@ -39,7 +39,7 @@ messaging.onBackgroundMessage(async (payload) => {
   const data = payload.data || {};
   // Same tag (same booking or review) replaces the older alert instead of stacking
   await self.registration.showNotification(data.title || "Pacak Khemah", {
-    body: data.body || "Anda ada pesanan baru!",
+    body: data.body || "You have something new in your orders.",
     icon: "/icons/vendor/icon-192x192.png",
     badge: "/icons/vendor/icon-96x96.png",
     tag: data.tag || data.type || "pacak-khemah",

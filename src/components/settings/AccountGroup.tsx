@@ -168,10 +168,10 @@ export default function AccountGroup({ vendorId, v, set, openSection, setOpenSec
 
       <Card>
         <H2>Notifications</H2>
-        <SwitchRow title="New order alerts on this device" hint={
+        <SwitchRow title="Order alerts and reminders on this device" hint={
           pushState === "unsupported" ? "Not available in this browser. On iPhone, add the dashboard to your Home Screen first."
           : pushState === "blocked" ? "Blocked in your browser settings. Allow notifications for this site to turn it on."
-          : "A notification when a customer books, signs the agreement or leaves a review"}
+          : "New bookings, signed agreements and reviews, plus reminders at 8.30 am (what needs doing today) and 8 pm (pickups and returns tomorrow)"}
           checked={pushOn} onChange={togglePush} disabled={pushBusy || pushState !== "ready"} />
       </Card>
 

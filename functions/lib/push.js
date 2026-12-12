@@ -13,11 +13,18 @@ const DEAD_TOKEN_CODES = new Set([
     "messaging/registration-token-not-registered",
     "messaging/invalid-registration-token",
 ]);
-/** One notification per booking (lead, signature, stock), one per review. */
+/** One notification per booking (new, clash, signature), one per review, one per reminder kind. */
 function pushTag(type, refId) {
     if (!refId)
         return type;
-    return type === "new_review" ? `review-${refId}` : `${type}-${refId}`;
+    if (type === "new_review")
+        return `review-${refId}`;
+    if (type === "reminder")
+        return `reminder-${refId}`;
+    // New booking and stock clash share a tag: the clash replaces the new-booking alert
+    if (type === "new_order" || type === "stock_conflict")
+        return `order-${refId}`;
+    return `${type}-${refId}`;
 }
 /** Send an alert to the vendor's device. Returns false when nothing was sent. */
 async function notifyVendor(vendorId, input) {
