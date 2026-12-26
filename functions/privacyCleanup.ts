@@ -63,7 +63,7 @@ export async function runPrivacyCleanup(db: Firestore) {
   return { vendors: vendors.size, moved, scrubbed };
 }
 
-export const adminPrivacyCleanup = onCall({ region: "us-central1", timeoutSeconds: 540 }, async (req) => {
+export const adminPrivacyCleanup = onCall({ region: "us-central1", timeoutSeconds: 540, enforceAppCheck: true }, async (req) => {
   const db = getFirestore();
   const token = req.auth?.token;
   if (!(await isAdmin(db, token?.email, token?.email_verified))) {

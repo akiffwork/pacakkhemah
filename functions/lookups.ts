@@ -34,7 +34,7 @@ function items(v: unknown) {
 }
 
 // My bookings page and the shop's "my booking" search
-export const lookupBookingsByPhone = onCall({ region: REGION }, async (req) => {
+export const lookupBookingsByPhone = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   const { phone, vendorId } = (req.data || {}) as { phone?: unknown; vendorId?: unknown };
   const variants = phoneVariants(String(phone || ""));
   if (!variants.length) throw new HttpsError("invalid-argument", "Enter a valid phone number.");
@@ -67,7 +67,7 @@ export const lookupBookingsByPhone = onCall({ region: REGION }, async (req) => {
 });
 
 // Review page: /review/{token}
-export const lookupOrderByReviewToken = onCall({ region: REGION }, async (req) => {
+export const lookupOrderByReviewToken = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   const token = String((req.data as { token?: unknown })?.token || "").trim();
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(token)) return { error: "invalid" };
 

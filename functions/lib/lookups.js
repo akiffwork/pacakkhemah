@@ -30,7 +30,7 @@ function items(v) {
     return (Array.isArray(v) ? v : []).map((i) => (Object.assign({ name: String(i.name || ""), qty: Number(i.qty) || 0, price: Number(i.price) || 0 }, (i.variantLabel ? { variantLabel: String(i.variantLabel) } : {}))));
 }
 // My bookings page and the shop's "my booking" search
-exports.lookupBookingsByPhone = (0, https_1.onCall)({ region: REGION }, async (req) => {
+exports.lookupBookingsByPhone = (0, https_1.onCall)({ region: REGION, enforceAppCheck: true }, async (req) => {
     const { phone, vendorId } = (req.data || {});
     const variants = phoneVariants(String(phone || ""));
     if (!variants.length)
@@ -50,7 +50,7 @@ exports.lookupBookingsByPhone = (0, https_1.onCall)({ region: REGION }, async (r
     return { results };
 });
 // Review page: /review/{token}
-exports.lookupOrderByReviewToken = (0, https_1.onCall)({ region: REGION }, async (req) => {
+exports.lookupOrderByReviewToken = (0, https_1.onCall)({ region: REGION, enforceAppCheck: true }, async (req) => {
     var _a, _b, _c;
     const token = String(((_a = req.data) === null || _a === void 0 ? void 0 : _a.token) || "").trim();
     if (!/^[A-Za-z0-9_-]{6,64}$/.test(token))

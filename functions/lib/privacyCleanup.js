@@ -71,7 +71,7 @@ async function runPrivacyCleanup(db) {
     }
     return { vendors: vendors.size, moved, scrubbed };
 }
-exports.adminPrivacyCleanup = (0, https_1.onCall)({ region: "us-central1", timeoutSeconds: 540 }, async (req) => {
+exports.adminPrivacyCleanup = (0, https_1.onCall)({ region: "us-central1", timeoutSeconds: 540, enforceAppCheck: true }, async (req) => {
     var _a;
     const db = (0, firestore_1.getFirestore)();
     const token = (_a = req.auth) === null || _a === void 0 ? void 0 : _a.token;
