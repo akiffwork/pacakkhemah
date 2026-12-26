@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { db, auth, functions } from "@/lib/firebase";
 import { httpsCallable } from "firebase/functions";
+import { lookupFailureKind, lookupFailureCopy, type LookupFailure } from "@/lib/bookingLookupError";
 import {
   doc, getDoc, collection, query, where, getDocs, getDocsFromServer,
   serverTimestamp, addDoc, orderBy, updateDoc, arrayUnion, increment, limit,
@@ -290,6 +291,7 @@ function ShopPageContent({
   const [myBookingsPhone, setMyBookingsPhone] = useState("");
   const [myBookingsLoading, setMyBookingsLoading] = useState(false);
   const [myBookingsSearched, setMyBookingsSearched] = useState(false);
+  const [myBookingsError, setMyBookingsError] = useState<LookupFailure | null>(null);
   
   const cpRef = useRef<any>(null);
   const opRef = useRef<any>(null);
@@ -602,12 +604,17 @@ function ShopPageContent({
 
     setMyBookingsLoading(true);
     setMyBookingsSearched(true);
+    setMyBookingsError(null);
     try {
       const lookupBookingsByPhone = httpsCallable(functions, "lookupBookingsByPhone");
       const res = await lookupBookingsByPhone({ phone: searchPhone, vendorId });
       const { results } = res.data as { results: typeof myBookings };
       setMyBookings(results);
-    } catch (e) { console.error("Bookings lookup:", e); }
+    } catch (e) {
+      console.error("Bookings lookup:", e);
+      setMyBookings([]);
+      setMyBookingsError(lookupFailureKind(e));
+    }
     finally { setMyBookingsLoading(false); }
   }
 
@@ -1737,7 +1744,22 @@ function ShopPageContent({
                 </div>
               ) : myBookingsLoading ? (
                 <div className="py-6 text-center"><i className="fas fa-spinner fa-spin text-slate-300 text-lg"></i></div>
-              ) : myBookings.length === 0 ? (
+              ) : myBookingsError ? (() => {
+                const msg = lookupFailureCopy(myBookingsError, "ms");
+                return (
+                  <div role="alert" className="py-4 text-center">
+                    <p className="text-[10px] text-amber-600 font-black"><i className="fas fa-exclamation-triangle mr-1"></i>{msg.title}</p>
+                    <p className="text-[9px] text-slate-500 mt-1">{msg.body}</p>
+                    {msg.tip && <p className="text-[8px] text-slate-400 mt-1">{msg.tip}</p>}
+                    <div className="flex justify-center gap-3 mt-2">
+                      <button onClick={() => lookupMyBookings()}
+                        className="text-[9px] font-black text-white bg-[#062c24] px-3 py-1.5 rounded-lg hover:bg-emerald-800 transition-colors">{msg.retry}</button>
+                      <button onClick={() => { setMyBookingsSearched(false); setMyBookingsError(null); setMyBookingsPhone(""); }}
+                        className="text-[9px] font-bold text-emerald-600 hover:underline">Cuba nombor lain</button>
+                    </div>
+                  </div>
+                );
+              })() : myBookings.length === 0 ? (
                 <div className="py-4 text-center">
                   <p className="text-[10px] text-slate-400 font-bold">Tiada tempahan dijumpai</p>
                   <button onClick={() => { setMyBookingsSearched(false); setMyBookingsPhone(""); }}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { functions } from "@/lib/firebase";
 import { httpsCallable } from "firebase/functions";
+import { lookupFailureKind, lookupFailureCopy, type LookupFailure } from "@/lib/bookingLookupError";
 
 type SavedOrder = {
   id: string;
@@ -63,6 +64,7 @@ export default function MyBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [phone, setPhone] = useState("");
   const [searched, setSearched] = useState(false);
+  const [lookupError, setLookupError] = useState<LookupFailure | null>(null);
   const [filter, setFilter] = useState<"all" | "upcoming" | "past">("all");
 
   // Auto-load from localStorage
@@ -94,6 +96,7 @@ export default function MyBookingsPage() {
 
     setLoading(true);
     setSearched(true);
+    setLookupError(null);
     try {
       const lookupBookingsByPhone = httpsCallable(functions, "lookupBookingsByPhone");
       const res = await lookupBookingsByPhone({ phone: searchPhone });
@@ -107,6 +110,8 @@ export default function MyBookingsPage() {
       } catch { /* ignore */ }
     } catch (e) {
       console.error("Lookup error:", e);
+      setOrders([]);
+      setLookupError(lookupFailureKind(e));
     } finally {
       setLoading(false);
     }
@@ -170,7 +175,23 @@ export default function MyBookingsPage() {
           <div className="flex items-center justify-center h-40">
             <i className="fas fa-spinner fa-spin text-2xl text-slate-300"></i>
           </div>
-        ) : !searched ? (
+        ) : lookupError ? (() => {
+          const msg = lookupFailureCopy(lookupError, "en");
+          return (
+            <div role="alert" className="text-center py-16">
+              <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i className={`fas ${lookupError === "offline" ? "fa-wifi" : "fa-exclamation-triangle"} text-amber-500 text-2xl`}></i>
+              </div>
+              <p className="text-sm font-black text-slate-600 uppercase">{msg.title}</p>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">{msg.body}</p>
+              {msg.tip && <p className="text-[10px] text-slate-400 mt-2 max-w-xs mx-auto">{msg.tip}</p>}
+              <button onClick={() => lookupOrders()}
+                className="inline-block mt-4 bg-[#062c24] text-white px-6 py-3 rounded-xl text-xs font-black uppercase hover:bg-emerald-800 transition-colors">
+                <i className="fas fa-redo mr-2"></i>{msg.retry}
+              </button>
+            </div>
+          );
+        })() : !searched ? (
           <div className="text-center py-16">
             <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <i className="fas fa-search text-slate-300 text-2xl"></i>
